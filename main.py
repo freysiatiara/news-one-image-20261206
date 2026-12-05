@@ -792,6 +792,10 @@ def build_page():
 
 
 def main():
+    # Validation guard: every story slot must be filled before rendering;
+    # an empty list would silently leave a blank card on the page.
+    assert LEAD and SIDE and GRID and SPORT and ALSO, \
+        "story lists must be non-empty"
     cv = build_page()
     data = png_bytes(cv)
     out = resolve_output()
@@ -799,6 +803,13 @@ def main():
     with open(out, "wb") as f:
         f.write(data)
     os.chmod(out, 0o644)
+    # Read-back guard: the file on disk must be a valid 1024x1024 PNG.
+    with open(out, "rb") as f:
+        head = f.read(33)
+    assert head[:8] == b"\x89PNG\r\n\x1a\n", "output is not a PNG"
+    w_px, h_px = struct.unpack(">II", head[16:24])
+    assert (w_px, h_px) == (W, H), \
+        "PNG dimensions %dx%d != %dx%d" % (w_px, h_px, W, H)
     print("wrote %s (%d bytes, %dx%d)" % (out, len(data), W, H))
     if len(data) > MAX_BYTES:
         raise SystemExit("ERROR: PNG exceeds 1 MiB cap")
